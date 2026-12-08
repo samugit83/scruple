@@ -4,9 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    # Nightly: the slow statistical simulation and mutation testing (§14.13).
-    - cron: "0 3 * * *"
+  # No schedule: a nightly run re-tested an unchanged commit against a pinned
+  # lockfile and fixed seeds, so it only ever failed on GitHub capacity. The
+  # slow mutation run is started by hand from Actions > CI > Run workflow.
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -103,8 +104,9 @@ jobs:
           NO_PROXY: ""
 
   statistical:
-    # The guarantee itself, by simulation. Slow, so it runs on changes to the
-    # statistics layer and nightly regardless (§14.6).
+    # The guarantee itself, by simulation. Slow, so a pull request runs it only
+    # when the statistics layer changes; a push to main or a manual run always
+    # does (§14.6).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -117,7 +119,7 @@ jobs:
       - name: did stats/ change?
         id: changed
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event_name }}" = "push" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "push" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           elif git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -q '^src/scruple/stats/\|^tests/statistical/'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -142,7 +144,7 @@ jobs:
     # §14.12: guards against accidental quadratic behaviour and a cache that is
     # not actually faster. Slow, and sensitive to a loaded runner, so it does
     # not gate a pull request.
-    if: github.event_name == 'schedule' || github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -165,8 +167,8 @@ jobs:
   mutation:
     # §14.10: the guard against tests that execute code without asserting on
     # it, which is the classic way a fully covered statistics module is still
-    # wrong. Nightly, not per-commit.
-    if: github.event_name == 'schedule'
+    # wrong. Manual only (Actions > CI > Run workflow), not per-commit.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

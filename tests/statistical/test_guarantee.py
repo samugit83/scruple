@@ -8,7 +8,8 @@ probability it emits, fit thresholds on one simulated calibration sample, then
 measure the realised class-conditional error on a **fresh** sample. Repeat, and
 assert the guarantee holds in at least (1 - delta) of trials.
 
-These are slow. §14.13 runs them on every change to stats/ and nightly.
+These are slow. CI runs them on every push to main, on a pull request that
+changes stats/, and on a manual run; never on a schedule.
 """
 
 from __future__ import annotations
